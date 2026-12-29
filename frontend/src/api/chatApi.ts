@@ -3,6 +3,7 @@
  * Все взаимодействия с агентами идут через POST /api/chat (intent routing на бэкенде).
  */
 
+import { getLang } from "../i18n";
 import type { BusinessProfile, CampaignDraft } from "../types/campaign";
 import type { AnalyticsSummary, CampaignAdvice, CampaignAnalytics } from "../types/analytics";
 
@@ -236,7 +237,7 @@ export async function getChat(sessionId: string): Promise<ChatSessionDetail> {
 export async function sendChat(sessionId: string, message: string, action?: ChatAction): Promise<ChatResponse> {
   const data = await http<unknown>("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ session_id: sessionId, message, action }),
+    body: JSON.stringify({ session_id: sessionId, message, action, lang: getLang() }),
   });
   const o = isObject(data) ? data : {};
   return {
@@ -279,7 +280,7 @@ export async function generateCreative(
 ): Promise<CreativeResult> {
   const data = await http<unknown>(
     `/api/sessions/${encodeURIComponent(sessionId)}/creative/generate`,
-    { method: "POST", body: JSON.stringify(params) },
+    { method: "POST", body: JSON.stringify({ ...params, lang: getLang() }) },
   );
   const o = isObject(data) ? data : {};
   return {
@@ -301,7 +302,7 @@ export async function generateCopy(
 ): Promise<CopyResult> {
   const data = await http<unknown>(
     `/api/sessions/${encodeURIComponent(sessionId)}/creative/copy`,
-    { method: "POST", body: JSON.stringify(params) },
+    { method: "POST", body: JSON.stringify({ ...params, lang: getLang() }) },
   );
   const o = isObject(data) ? data : {};
   return {

@@ -77,6 +77,7 @@ class SessionCreateRequest(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    lang: str = "ru"
     session_id: str | None = None
     message: str = ""
     action: ChatAction | None = None
@@ -235,6 +236,7 @@ class DraftPatchRequest(BaseModel):
 
 
 class CreativeGenerateRequest(BaseModel):
+    lang: str = "ru"
     format: str = "feed"
     media_type: str = "image"       # "image" | "video"
     headline: str | None = None
@@ -244,6 +246,7 @@ class CreativeGenerateRequest(BaseModel):
 
 
 class CopyGenerateRequest(BaseModel):
+    lang: str = "ru"
     tone: str | None = None         # selling | friendly | business | short
     brief: str | None = None        # what to advertise (overrides product/goal)
     n: int = 3
@@ -313,7 +316,7 @@ async def generate_creative(session_id: str, request: CreativeGenerateRequest):
         image_text = prompt or request.headline or card.body or draft.goal
         url = creative_gen.save_generated(
             fmt="whatsapp_card", media_type=request.media_type,
-            headline=image_text, brand=request.brand or draft.product, seed=seed,
+            headline=image_text, brand=request.brand or draft.product, seed=seed, lang=request.lang,
         )
         draft.channel = "whatsapp"
         card.media_type = request.media_type  # type: ignore[assignment]
@@ -330,7 +333,7 @@ async def generate_creative(session_id: str, request: CreativeGenerateRequest):
     image_text = prompt or headline
     url = creative_gen.save_generated(
         fmt=request.format, media_type=request.media_type,
-        headline=image_text, brand=request.brand or draft.product, seed=seed,
+        headline=image_text, brand=request.brand or draft.product, seed=seed, lang=request.lang,
     )
 
     draft.channel = "meta"
@@ -362,7 +365,7 @@ async def generate_copy(session_id: str, request: CopyGenerateRequest):
         key_message=draft.key_message,
         cta=CTA_LABEL.get(draft.cta_type) if draft.cta_type else None,
         objective=draft.meta.objective, tone=request.tone or profile.get("tone"),
-        n=max(1, min(5, request.n)),
+        n=max(1, min(5, request.n)), lang=request.lang,
     )
     draft.message.variants = variants
     if brief and not draft.product:
@@ -422,6 +425,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
         history=history,
         action=request.action,
         artifacts=artifacts,
+        lang=request.lang,
     )
 
     try:

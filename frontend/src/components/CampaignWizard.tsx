@@ -33,6 +33,7 @@ import { useChatWorkspaceStore } from "../chat-workspace/store/chatWorkspaceStor
 import { getAudiences, getProfile, saveAudience, type AudienceItem, type AudienceLibrary } from "../api/chatApi";
 import type { BusinessProfile } from "../types/campaign";
 import { t } from "../i18n";
+import { budgetToRub, currencySymbol, displayAmount, formatDemoMoney } from "../demoCurrency";
 
 const CHANNEL_LABEL: Record<string, string> = { sms: "SMS", email: "Email", meta: "Meta", whatsapp: "WhatsApp" };
 function channelLabel(c: string | null): string {
@@ -471,7 +472,7 @@ function ReachPanel({ draft }: { draft: CampaignDraft }) {
       <div className="acw-reach-cap">{network ? "Custom Audience" : whatsapp ? t("Достижимо в WhatsApp", "Reachable on WhatsApp") : t("Охват аудитории", "Audience reach")}</div>
       {whatsapp ? (
         <>
-          <div className="acw-price-num">{draft.price_per_message || 0} ₽ <span className="acw-info">ⓘ</span></div>
+          <div className="acw-price-num">{formatDemoMoney(draft.price_per_message || 0)} <span className="acw-info">ⓘ</span></div>
           <div className="acw-reach-cap">{t("Цена за диалог", "Price per conversation")}</div>
           {draft.cost.messages_count ? (
             <>
@@ -483,7 +484,7 @@ function ReachPanel({ draft }: { draft: CampaignDraft }) {
         </>
       ) : network ? (
         <>
-          <div className="acw-price-num">{draft.cpm || 0} ₽ <span className="acw-info">ⓘ</span></div>
+          <div className="acw-price-num">{formatDemoMoney(draft.cpm || 0)} <span className="acw-info">ⓘ</span></div>
           <div className="acw-reach-cap">{t("CPM (за 1000 показов)", "CPM (per 1000 impressions)")}</div>
           <div className="acw-price-num acw-reach-imp">{fmt(draft.estimated_impressions || 0)}</div>
           <div className="acw-reach-cap">{t("Ожидаемые показы", "Expected impressions")}</div>
@@ -500,7 +501,7 @@ function ReachPanel({ draft }: { draft: CampaignDraft }) {
         </>
       ) : (
         <>
-          <div className="acw-price-num">{draft.price_per_message || 0} ₽ <span className="acw-info">ⓘ</span></div>
+          <div className="acw-price-num">{formatDemoMoney(draft.price_per_message || 0)} <span className="acw-info">ⓘ</span></div>
           <div className="acw-reach-cap">{t("Цена за сообщение", "Price per message")}</div>
         </>
       )}
@@ -600,11 +601,11 @@ function BriefStep({ draft, api }: { draft: CampaignDraft; api: WizardApi }) {
         )}
       </div>
       <Field label={t("Что рекламируем", "What we're advertising")} hint={t("Продукт или услуга — например: «фитнес-клуб», «доставка готовой еды».", "Product or service — e.g. “fitness club”, “ready-meal delivery”.")}>
-        <EditableText value={draft.product} placeholder={profile?.default_product || t("Продукт или услуга", "Product or service")}
+        <EditableText value={draft.product} placeholder={t(profile?.default_product || "Продукт или услуга", profile?.default_product && !/\p{Script=Cyrillic}/u.test(profile.default_product) ? profile.default_product : "e.g. Gym memberships")}
           onCommit={(v) => api.update({ product: v })} disabled={api.busy} />
       </Field>
       <Field label={t("Компания / бренд", "Company / brand")}>
-        <EditableText value={draft.company} placeholder={profile?.company_name || t("Название компании", "Company name")}
+        <EditableText value={draft.company} placeholder={t(profile?.company_name || "Название компании", profile?.company_name && !/\p{Script=Cyrillic}/u.test(profile.company_name) ? profile.company_name : "Company name")}
           onCommit={(v) => api.update({ company: v })} disabled={api.busy} />
       </Field>
       <Field label={t("Оффер (необязательно)", "Offer (optional)")} hint={t("Спецпредложение этой кампании — например: «первый месяц бесплатно», «скидка 20%».", "A special offer for this campaign — e.g. “first month free”, “20% off”.")}>
@@ -754,8 +755,23 @@ function SaveAudienceButton({ draft, api }: { draft: CampaignDraft; api: WizardA
 
 type SegKey = "tariff_type" | "arpu" | "device" | "data_usage" | "tenure"
   | "marital_status" | "occupation" | "education";
-// Only the field `label` is localized; `options` double as the values stored on
-// the draft / sent to the backend, so they stay language-stable.
+// Keep option values stable for draft persistence and backend calls; localize
+// the labels shown in the UI independently from the stored values.
+function operatorOptionLabel(value: string): string {
+  const english: Record<string, string> = {
+    "Предоплата": "Prepaid", "Постоплата": "Postpaid", "Корпоративный": "Corporate",
+    "до 300 ₽": "Under $3", "300–700 ₽": "$3–$7", "700–1500 ₽": "$7–$15", "1500+ ₽": "$15+",
+    "Премиум": "Premium", "Бюджетные": "Budget",
+    "Низкое": "Low", "Среднее": "Medium", "Высокое": "High",
+    "до 1 года": "Under 1 year", "1–3 года": "1–3 years", "3+ года": "3+ years",
+    "Холост/не замужем": "Single", "В браке": "Married",
+    "Наёмный": "Employed", "Свой бизнес": "Self-employed", "Студент": "Student", "Пенсионер": "Retired",
+    "Высшее": "Higher education",
+    "Недавнее пополнение": "Recent top-up", "Окончание договора": "Contract expiry",
+    "Смена устройства": "Device change", "Всплеск трат": "Spending spike", "Роуминг": "Roaming",
+  };
+  return t(value, english[value] ?? value);
+}
 function opFilters(): Array<{ key: SegKey; label: string; options: string[] }> {
   return [
     { key: "tariff_type", label: t("Тип тарифа", "Tariff type"), options: ["Предоплата", "Постоплата", "Корпоративный"] },
@@ -770,14 +786,14 @@ function opFilters(): Array<{ key: SegKey; label: string; options: string[] }> {
 }
 const TRIGGER_OPTIONS = ["Недавнее пополнение", "Окончание договора", "Смена устройства", "Всплеск трат", "Роуминг"];
 
-function SelectChips({ value, options, onPick, disabled }: {
-  value: string | null; options: string[]; onPick: (v: string | null) => void; disabled?: boolean;
+function SelectChips({ value, options, onPick, disabled, labelFor = operatorOptionLabel }: {
+  value: string | null; options: string[]; onPick: (v: string | null) => void; disabled?: boolean; labelFor?: (option: string) => string;
 }) {
   return (
     <div className="acw-chips">
       {options.map((o) => (
         <button key={o} type="button" className={`acw-chip acw-chip-btn${value === o ? " acw-chip-accent" : " acw-chip-off"}`}
-          disabled={disabled} onClick={() => onPick(value === o ? null : o)}>{o}</button>
+          disabled={disabled} onClick={() => onPick(value === o ? null : o)}>{labelFor(o)}</button>
       ))}
     </div>
   );
@@ -800,6 +816,7 @@ function OperatorExtraFilters({ draft, api }: { draft: CampaignDraft; api: Wizar
           {filters.map((f) => (
             <Field key={f.key} label={f.label}>
               <SelectChips value={s[f.key]} options={f.options} disabled={api.busy}
+                labelFor={(option) => f.key === "education" && option === "Среднее" ? t(option, "Secondary education") : operatorOptionLabel(option)}
                 onPick={(v) => api.update({ [f.key]: v })} />
             </Field>
           ))}
@@ -809,7 +826,7 @@ function OperatorExtraFilters({ draft, api }: { draft: CampaignDraft; api: Wizar
                 const on = s.trigger_events.includes(trg);
                 return (
                   <button key={trg} type="button" className={`acw-chip acw-chip-btn${on ? " acw-chip-accent" : " acw-chip-off"}`}
-                    disabled={api.busy} onClick={() => api.update({ toggle_trigger: trg })}>{trg}</button>
+                    disabled={api.busy} onClick={() => api.update({ toggle_trigger: trg })}>{operatorOptionLabel(trg)}</button>
                 );
               })}
             </div>
@@ -1592,16 +1609,16 @@ function CostStep({ draft, api }: { draft: CampaignDraft; api: WizardApi }) {
     <>
       <Field label={t("Бюджет", "Budget")}>
         <EditableText
-          value={c.budget != null ? String(c.budget) : null}
-          placeholder={t("Бюджет кампании, ₽", "Campaign budget, ₽")}
+          value={c.budget != null ? String(displayAmount(c.budget)) : null}
+          placeholder={t("Бюджет кампании, ₽", "Campaign budget, $")}
           type="number"
-          suffix="₽"
-          onCommit={(v) => api.update({ budget: v })}
+          suffix={currencySymbol()}
+          onCommit={(v) => api.update({ budget: budgetToRub(v) })}
           disabled={api.busy}
         />
         {network ? (
           draft.estimated_impressions > 0 && (
-            <div className="acw-hint">≈ {fmt(draft.estimated_impressions)} {t("показов при CPM", "impressions at CPM")} {draft.cpm} ₽</div>
+            <div className="acw-hint">≈ {fmt(draft.estimated_impressions)} {t("показов при CPM", "impressions at CPM")} {formatDemoMoney(draft.cpm)}</div>
           )
         ) : (
           <div className="acw-sub-field">
@@ -1613,7 +1630,7 @@ function CostStep({ draft, api }: { draft: CampaignDraft; api: WizardApi }) {
               disabled={api.busy}
             />
             {whatsapp && (
-              <div className="acw-hint">{t("Платится открытие диалога", "You pay to open the conversation")} ({draft.price_per_message} ₽); {t("дальнейшая переписка с ботом — бесплатно.", "further chat with the bot is free.")}</div>
+              <div className="acw-hint">{t("Платится открытие диалога", "You pay to open the conversation")} ({formatDemoMoney(draft.price_per_message)}); {t("дальнейшая переписка с ботом — бесплатно.", "further chat with the bot is free.")}</div>
             )}
           </div>
         )}
@@ -1650,7 +1667,7 @@ function ConfirmationStep({ draft }: { draft: CampaignDraft }) {
     rows.push([t("Плейсменты", "Placements"), placements || "Facebook, Instagram"]);
     rows.push([t("Похожая аудитория", "Lookalike audience"), draft.meta.lookalike ? t("Да", "Yes") : t("Нет", "No")]);
     rows.push(["Custom Audience", fmt(draft.audience_reach)]);
-    rows.push(["CPM", `${draft.cpm} ₽`]);
+    rows.push(["CPM", formatDemoMoney(draft.cpm)]);
     rows.push([t("Ожидаемые показы", "Expected impressions"), fmt(draft.estimated_impressions)]);
   } else if (whatsapp) {
     const wa = draft.whatsapp;
@@ -1659,7 +1676,7 @@ function ConfirmationStep({ draft }: { draft: CampaignDraft }) {
     if (waFormat === "carousel") rows.push([t("Карточек", "Cards"), String(wa.cards.length)]);
     rows.push([t("Автоответы бота", "Bot auto-replies"), wa.auto_reply_enabled ? t("Включены", "On") : t("Нет", "Off")]);
     rows.push([t("Достижимо в WhatsApp", "Reachable on WhatsApp"), fmt(draft.audience_reach)]);
-    rows.push([t("Цена за диалог", "Price per conversation"), `${draft.price_per_message} ₽`]);
+    rows.push([t("Цена за диалог", "Price per conversation"), formatDemoMoney(draft.price_per_message)]);
   } else {
     rows.push([t("Доход", "Income"), s.monthly_income || "—"]);
   }

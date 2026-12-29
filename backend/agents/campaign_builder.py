@@ -205,7 +205,7 @@ async def _handle_action(ctx: AgentContext, draft: CampaignDraft, action_id: str
         if not draft.message.variants:
             subject = naming.clean_subject(draft.product, draft.goal)
             draft.message.variants = await creatives_tool.generate_creatives(
-                product=subject, goal=draft.goal, channel=draft.channel or "sms",
+                product=subject, goal=draft.goal, channel=draft.channel or "sms", lang=ctx.lang,
             )
         draft.message.text = draft.message.variants[0] if draft.message.variants else \
             "Специальное предложение — подробности по ссылке."
@@ -322,6 +322,7 @@ async def _copy_context(ctx: AgentContext, draft: CampaignDraft) -> dict[str, An
         "cta": CTA_LABEL.get(draft.cta_type) if draft.cta_type else None,
         "objective": draft.meta.objective,
         "tone": profile.get("tone"),
+        "lang": ctx.lang,
     }
 
 
@@ -345,12 +346,12 @@ async def _generate_creatives(ctx: AgentContext, draft: CampaignDraft) -> AgentR
     return _wrap(draft, "\n".join(lines), actions, substep="message")
 
 
-def _wa_default_buttons(draft: CampaignDraft) -> list[WhatsAppButton]:
+def _wa_default_buttons(draft: CampaignDraft, lang: str = "ru") -> list[WhatsAppButton]:
     """Default card button — a link button from the brief CTA, else a quick reply."""
     if draft.destination_url and draft.cta_type in ("site", "lead"):
-        label = "Перейти на сайт" if draft.cta_type == "site" else "Оставить заявку"
+        label = ("Visit website" if draft.cta_type == "site" else "Apply now") if lang == "en" else ("Перейти на сайт" if draft.cta_type == "site" else "Оставить заявку")
         return [WhatsAppButton(type="url", label=label, value=draft.destination_url)]
-    return [WhatsAppButton(type="quick_reply", label="Подробнее")]
+    return [WhatsAppButton(type="quick_reply", label="Learn more" if lang == "en" else "Подробнее")]
 
 
 async def _generate_wa_carousel(ctx: AgentContext, draft: CampaignDraft, *, n: int = 3) -> AgentResult:
@@ -368,12 +369,12 @@ async def _generate_wa_carousel(ctx: AgentContext, draft: CampaignDraft, *, n: i
     cards: list[WhatsAppCard] = []
     for i, body in enumerate(variants[:count]):
         url = creative_gen.save_generated(
-            fmt="whatsapp_card", media_type="image", headline=body, brand=draft.product, seed=i,
+            fmt="whatsapp_card", media_type="image", headline=body, brand=draft.product, seed=i, lang=ctx.lang,
         ) if with_media else None
         cards.append(WhatsAppCard(
             media_type="image" if with_media else "none", media_url=url,
             media_source="generated" if with_media else None, body=body,
-            buttons=_wa_default_buttons(draft),
+            buttons=_wa_default_buttons(draft, ctx.lang),
         ))
     draft.whatsapp.cards = cards
     await ctx.emit("tool_called", detail=f"generate_wa_creative({fmt}) → {len(cards)} card(s)")

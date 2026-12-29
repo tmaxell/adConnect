@@ -61,11 +61,12 @@ def generate_svg(
     headline: str | None = None,
     brand: str | None = None,
     seed: int = 0,
+    lang: str = "ru",
 ) -> str:
     """Return an SVG string for a generated creative placeholder."""
     w, h = _RATIO.get(fmt, (1080, 1080))
     c1, c2 = _GRADIENTS[seed % len(_GRADIENTS)]
-    title = _esc((headline or "Ваша реклама").strip())[:120]
+    title = _esc((headline or ("Your advertisement" if lang == "en" else "Ваша реклама")).strip())[:120]
     brand_txt = _esc((brand or "AdConnect").strip())[:40]
     lines = _wrap(title, 22)
     line_h = 92
@@ -109,10 +110,11 @@ def save_generated(
     headline: str | None = None,
     brand: str | None = None,
     seed: int = 0,
+    lang: str = "ru",
 ) -> str:
     """Render a placeholder creative, persist it, and return its /api/uploads URL."""
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    svg = generate_svg(fmt=fmt, media_type=media_type, headline=headline, brand=brand, seed=seed)
+    svg = generate_svg(fmt=fmt, media_type=media_type, headline=headline, brand=brand, seed=seed, lang=lang)
     name = f"{uuid.uuid4().hex}.svg"
     (UPLOADS_DIR / name).write_text(svg, encoding="utf-8")
     return f"/api/uploads/{name}"

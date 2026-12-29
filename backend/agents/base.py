@@ -38,6 +38,7 @@ class AgentContext:
     action: "ChatAction | None" = None
     artifacts: list[dict[str, Any]] = field(default_factory=list)
     inputs: dict[str, Any] = field(default_factory=dict)
+    lang: str = "ru"
 
     def latest_artifact(self, *types: str) -> dict[str, Any] | None:
         for artifact in reversed(self.artifacts):

@@ -17,8 +17,24 @@ logger = logging.getLogger(__name__)
 _SMS_MAX = 160
 
 
-def _fallback_variants(product: str, goal: str, channel: str, offer: str | None = None) -> list[str]:
+def _fallback_variants(product: str, goal: str, channel: str, offer: str | None = None, lang: str = "ru") -> list[str]:
     """Deterministic, advertiser-neutral copy used when no LLM is available."""
+    if lang == "en":
+        subject = (product or "").strip() or "our offer"
+        subject = subject[:1].upper() + subject[1:]
+        deal = (offer or "").strip().rstrip(".")
+        promo = f" {deal}." if deal else " Special offer."
+        if channel == "email":
+            return [f"{subject}:{promo} Discover the details in this email.",
+                    f"Just for you: {subject}.{promo} Apply today.",
+                    f"Discover {subject}.{promo} Learn more."]
+        if channel == "whatsapp":
+            return [f"{subject}:{promo} Tap to learn more in chat.",
+                    f"{subject}:{promo} Reply to find out more.",
+                    f"Discover {subject}.{promo} Learn more in one tap."]
+        return [f"{subject}:{promo} Learn more using the link.",
+                f"{subject}:{promo} Apply today.",
+                f"Discover {subject}.{promo} Find out more."]
     subject = (product or "").strip() or "наше предложение"
     subject = subject[:1].upper() + subject[1:]
     deal = (offer or "").strip()
@@ -43,7 +59,7 @@ def _fallback_variants(product: str, goal: str, channel: str, offer: str | None 
 
 
 _LLM_SYSTEM = """You are a senior copywriter for the AdConnect advertising platform.
-Write {n} short advertising message variants in Russian using the campaign brief below.
+Write {n} short advertising message variants in {language} using the campaign brief below.
 Each variant should follow hook → offer/benefit → call to action, and the variants
 must take DIFFERENT angles (e.g. discount, social proof, urgency, the main benefit).
 Tailor wording to the audience and the campaign objective.
@@ -51,7 +67,7 @@ Rules:
 - SMS: each variant <= 160 characters, punchy, one call to action.
 - Email: each variant is a single subject-style line, slightly longer is fine.
 - Meta (Facebook/Instagram/WhatsApp): 1-2 short sentences of primary ad text with a clear call to action.
-- WhatsApp Business (carousel card): 1-2 short, friendly sentences for one carousel card; end with a button-style call to action (e.g. "Узнать подробнее"); no links or phone numbers in the text.
+- WhatsApp Business (carousel card): 1-2 short, friendly sentences for one carousel card; end with a button-style call to action (e.g. "{button_example}"); no links or phone numbers in the text.
 - If an offer is given, make it concrete and prominent. Mention the brand naturally when provided.
 - No emojis, no placeholders, no markdown. Each variant must stand alone.
 {tone_line}Return STRICT JSON: {{"variants": ["...", "...", "..."]}}"""
@@ -78,7 +94,7 @@ _TONE_HINT = {
 async def _llm_variants(
     product: str, goal: str, channel: str, audience: str, n: int, tone: str | None = None,
     company: str | None = None, offer: str | None = None, objective: str | None = None,
-    key_message: str | None = None, cta: str | None = None,
+    key_message: str | None = None, cta: str | None = None, lang: str = "ru",
 ) -> list[str]:
     try:
         from langchain_core.messages import HumanMessage, SystemMessage
@@ -101,7 +117,7 @@ async def _llm_variants(
             f"Audience: {audience or '—'}"
         )
         result = await llm.ainvoke([
-            SystemMessage(content=_LLM_SYSTEM.format(n=n, tone_line=tone_line)),
+            SystemMessage(content=_LLM_SYSTEM.format(n=n, tone_line=tone_line, language="English" if lang == "en" else "Russian", button_example="Learn more" if lang == "en" else "Узнать подробнее")),
             HumanMessage(content=prompt),
         ])
         raw = getattr(result, "content", str(result))
@@ -144,6 +160,7 @@ async def generate_creatives(
     n: int = 3,
     tone: str | None = None,
     use_llm: bool = True,
+    lang: str = "ru",
 ) -> list[str]:
     """Return `n` creative variants for the campaign (LLM, else templates)."""
     product = product or ""
@@ -152,9 +169,9 @@ async def generate_creatives(
     if use_llm:
         variants = await _llm_variants(product, goal, channel, audience or "", n, tone,
                                        company=company, offer=offer, objective=objective,
-                                       key_message=key_message, cta=cta)
+                                       key_message=key_message, cta=cta, lang=lang)
     if not variants:
-        variants = _fallback_variants(product, goal, channel, offer)[:n]
+        variants = _fallback_variants(product, goal, channel, offer, lang=lang)[:n]
     if channel == "sms":
         variants = [v if len(v) <= _SMS_MAX else v[: _SMS_MAX - 1].rstrip() + "…" for v in variants]
     return variants

@@ -111,7 +111,7 @@ export function getNetworkChannels(): ChannelCard[] {
       ),
       note: t(
         "Оплата за показы (CPM ≈ 300 ₽), агентские кабинеты под Business Manager",
-        "Paid per impression (CPM ≈ 300 ₽), agency accounts under Business Manager",
+        "Paid per impression (CPM ≈ $3.00), agency accounts under Business Manager",
       ),
     },
     {

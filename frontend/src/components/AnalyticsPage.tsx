@@ -14,6 +14,7 @@ import {
 } from "../api/chatApi";
 import { useChatWorkspaceStore } from "../chat-workspace/store/chatWorkspaceStore";
 import { t } from "../i18n";
+import { formatDemoMoney, localizeDemoMoneyText } from "../demoCurrency";
 import type {
   AnalyticsSummary,
   CampaignAnalytics,
@@ -46,7 +47,7 @@ const CHANNEL_COLOR: Record<string, string> = {
 };
 
 const num = (n: number) => n.toLocaleString("ru-RU").replace(/,/g, " ");
-const money = (n: number) => `${num(Math.round(n))} ₽`;
+const money = (n: number) => formatDemoMoney(n, 0);
 
 /** Delta chip vs previous period; colour respects whether up is good. */
 function DeltaChip({ delta, betterWhenUp = true }: { delta?: number; betterWhenUp?: boolean }) {
@@ -129,7 +130,7 @@ function TrendChart({ series, deltas }: { series: MetricPoint[]; deltas?: Record
   const ticks = [0, Math.floor((n - 1) / 2), n - 1];
   const avg = vals.reduce((s, v) => s + v, 0) / n;
   const avgLabel = def.pct ? `${avg.toFixed(2)}%` : def.money ? money(avg) : num(Math.round(avg));
-  const axisLabel = (v: number) => (def.pct ? `${v.toFixed(0)}%` : kfmt(v));
+  const axisLabel = (v: number) => (def.pct ? `${v.toFixed(0)}%` : def.money ? t(kfmt(v), formatDemoMoney(v)) : kfmt(v));
 
   return (
     <div className="ana-chart">
@@ -310,7 +311,7 @@ function RecoCard({ rec }: { rec: Recommendation }) {
         <span className="ana-reco-title">{rec.title}</span>
         {rec.action_label && <span className="ana-reco-fix">{rec.action_label}</span>}
       </div>
-      <div className="ana-reco-detail">{rec.detail}</div>
+      <div className="ana-reco-detail">{localizeDemoMoneyText(rec.detail)}</div>
     </div>
   );
 }
@@ -357,8 +358,8 @@ function CampaignDetail({ campaignId, onBack }: { campaignId: number; onBack: ()
         <KpiCard label={t("Показы", "Impressions")} value={num(data.impressions)} sub={`${t("Охват", "Reach")} ${num(data.reach)}`} delta={data.deltas?.impressions} />
         <KpiCard label={t("Частота", "Frequency")} value={`${data.frequency}`} sub={t("показов на человека", "impressions per person")} />
         <KpiCard label={t("Клики", "Clicks")} value={num(data.clicks)} sub={`CTR ${data.ctr}%`} delta={data.deltas?.clicks} />
-        <KpiCard label="CPC / CPM" value={`${data.cpc} / ${data.cpm} ₽`} />
-        <KpiCard label={data.result_label} value={num(data.results)} sub={`${data.cost_per_result} ₽ ${t("за результат", "per result")}`} delta={data.deltas?.results} />
+        <KpiCard label="CPC / CPM" value={t(`${data.cpc} / ${data.cpm} ₽`, `${formatDemoMoney(data.cpc)} / ${formatDemoMoney(data.cpm)}`)} />
+        <KpiCard label={data.result_label} value={num(data.results)} sub={`${formatDemoMoney(data.cost_per_result)} ${t("за результат", "per result")}`} delta={data.deltas?.results} />
         {data.roas != null && <KpiCard label="ROAS" value={`${data.roas}×`} />}
       </div>
 
@@ -396,7 +397,7 @@ function CampaignDetail({ campaignId, onBack }: { campaignId: number; onBack: ()
       {advice && (
         <div className="ana-advice">
           <div className="ana-advice-head">{t("✦ AdConnect Copilot советует", "✦ AdConnect Copilot suggests")}</div>
-          <div className="ana-advice-body">{advice}</div>
+          <div className="ana-advice-body">{localizeDemoMoneyText(advice)}</div>
           <button type="button" className="ana-advice-link"
             onClick={() => void sendMessage(t(`Как улучшить кампанию «${data.name}»? Что поменять в креативе и аудитории?`, `How can I improve the “${data.name}” campaign? What should I change in the creative and audience?`))}>
             {t("Обсудить с Copilot в чате →", "Discuss with Copilot in chat →")}
@@ -422,8 +423,8 @@ function Summary({ summary, onSelect }: { summary: AnalyticsSummary; onSelect: (
         <KpiCard label={t("Расход", "Spend")} value={money(summary.spend)} sub={`${summary.campaign_count} ${t("кампаний", "campaigns")}`} delta={summary.deltas?.spend} />
         <KpiCard label={t("Показы", "Impressions")} value={num(summary.impressions)} sub={`${t("Охват", "Reach")} ${num(summary.reach)}`} delta={summary.deltas?.impressions} />
         <KpiCard label={t("Клики", "Clicks")} value={num(summary.clicks)} sub={`CTR ${summary.ctr}%`} delta={summary.deltas?.clicks} />
-        <KpiCard label="CPC / CPM" value={`${summary.cpc} / ${summary.cpm} ₽`} />
-        <KpiCard label={t("Результаты", "Results")} value={num(summary.results)} sub={`${summary.cost_per_result} ₽ ${t("за результат", "per result")}`} delta={summary.deltas?.results} />
+        <KpiCard label="CPC / CPM" value={t(`${summary.cpc} / ${summary.cpm} ₽`, `${formatDemoMoney(summary.cpc)} / ${formatDemoMoney(summary.cpm)}`)} />
+        <KpiCard label={t("Результаты", "Results")} value={num(summary.results)} sub={`${formatDemoMoney(summary.cost_per_result)} ${t("за результат", "per result")}`} delta={summary.deltas?.results} />
       </div>
 
       {summary.recommendations.map((r, i) => <RecoCard key={i} rec={r} />)}
@@ -494,7 +495,7 @@ function CampaignsTable({ rows, onSelect }: { rows: CampaignRow[]; onSelect: (id
           <span>{num(c.impressions)}</span>
           <span>{c.ctr}%</span>
           <span>{num(c.results)}</span>
-          <span>{c.cost_per_result} ₽</span>
+          <span>{formatDemoMoney(c.cost_per_result)}</span>
         </button>
       ))}
     </div>

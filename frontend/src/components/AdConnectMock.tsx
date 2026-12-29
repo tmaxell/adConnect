@@ -15,6 +15,7 @@ import { ProfilePage } from "./ProfilePage";
 import { AudiencesPage } from "./AudiencesPage";
 import { LogoFull } from "./Logo";
 import { t, useLang } from "../i18n";
+import { formatDemoMoney } from "../demoCurrency";
 
 const USER_EMAIL = "ivani_gp@starcorp.com";
 
@@ -274,10 +275,6 @@ function CampaignListRow({ row, onOpen, onDelete }: {
   );
 }
 
-function fmtNumber(n: number): string {
-  return n.toLocaleString("ru-RU").replace(/,/g, " ");
-}
-
 function fmtDate(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -303,17 +300,18 @@ function campaignToRow(c: CampaignSummary): CampaignRow {
     created: c.createdAt ? `${t("Дата создания", "Date created")}: ${fmtDate(c.createdAt)}` : "",
     period: c.startDate && c.endDate ? `${c.startDate}-${c.endDate}` : "—",
     channel: CHANNEL_LABELS[ch] ?? ch.toUpperCase(),
-    price: price > 0 ? `${fmtNumber(Math.round(price))} ₽` : "—",
+    price: price > 0 ? formatDemoMoney(price, 0) : "—",
     status: mapStatus(c.status),
   };
 }
 
 function AdcCampaignsScreen() {
+  const { lang } = useLang();
   // Campaigns are read from the DB only — no frontend mock data.
   const [rows, setRows] = useState<CampaignRow[] | null>(null);
   const reload = useCallback(() => {
     listCampaigns().then((cs) => setRows(cs.map(campaignToRow))).catch(() => setRows([]));
-  }, []);
+  }, [lang]);
   useEffect(() => { reload(); }, [reload]);
 
   const { startCreating, setView } = useChatWorkspaceStore();
